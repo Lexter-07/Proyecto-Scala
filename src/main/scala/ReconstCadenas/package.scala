@@ -47,22 +47,38 @@ package object ReconstCadenas {
   }
 
   /** Combina pares de bloques aceptados y, para longitudes impares, añade una letra. */
-  def reconstruirCadenaTurbo(n: Int, o: Oraculo): Seq[Char] = {
+  def reconstruirCadenaTurbo(n: Int, o: Oraculo): Seq[Char] =
+    reconstruirPorBloques(n, o, comprobarCruces = false)
+
+  /** Descarta un par si contiene un bloque de longitud conocida que el oráculo rechazó. */
+  def reconstruirCadenaTurboMejorada(n: Int, o: Oraculo): Seq[Char] =
+    reconstruirPorBloques(n, o, comprobarCruces = true)
+
+  private def reconstruirPorBloques(n: Int, o: Oraculo, comprobarCruces: Boolean): Seq[Char] = {
     require(n >= 0, "La longitud debe ser mayor o igual a cero")
 
     def candidatas(longitud: Int): Iterator[Vector[Char]] = {
       if (longitud == 0) Iterator.single(Vector.empty[Char])
       else if (longitud == 1) alfabeto.iterator.map(letra => Vector(letra))
       else {
-        val bloques = candidatas(longitud / 2).filter(o).toVector
+        val mitad = longitud / 2
+        val bloques = candidatas(mitad).filter(o).toVector
         val pares = for {
           izquierda <- bloques.iterator
           derecha <- bloques.iterator
         } yield izquierda ++ derecha
 
-        if (longitud % 2 == 0) pares
+        val candidatos = if (comprobarCruces && mitad > 1) {
+          val aceptados = bloques.toSet
+          // Las dos mitades ya están aceptadas. Solo quedan las ventanas que cruzan la unión.
+          pares.filter { par =>
+            (1 until mitad).forall(inicio => aceptados.contains(par.slice(inicio, inicio + mitad)))
+          }
+        } else pares
+
+        if (longitud % 2 == 0) candidatos
         else for {
-          par <- pares.filter(o)
+          par <- candidatos.filter(o)
           letra <- alfabeto.iterator
         } yield par :+ letra
       }
@@ -72,8 +88,6 @@ package object ReconstCadenas {
       throw new NoSuchElementException(s"El oráculo no aceptó ninguna cadena de longitud $n")
     }
   }
-
-//  def reconstruirCadenaTurboMejorada(n: Int, o: Oraculo): Seq[Char] = {}
 
 //  def reconstruirCadenaTurboAcelerada(n: Int, o: Oraculo): Seq[Char] = {}
 
