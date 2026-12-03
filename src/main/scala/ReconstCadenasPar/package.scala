@@ -7,9 +7,56 @@ import Oraculo._
 
 package object ReconstCadenasPar {
 
-  // def reconstruirCadenaIngenuoPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {...}
+  def reconstruirCadenaIngenuoPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {
+    
+    def buscar(s: Seq[Char]): Option[Seq[Char]] = {
+      if (s.length == n) {
+        if (o(s)) Some(s) else None
+      } else if (n - s.length <= umbral) {
+        // Caso base secuencial: genera las cadenas restantes sin crear más tareas
+        def seqRestante(prefijo: Seq[Char]): LazyList[Seq[Char]] =
+          if (prefijo.length == n) LazyList(prefijo)
+          else alfabeto.to(LazyList).flatMap(c => seqRestante(prefijo :+ c))
 
-  // def reconstruirCadenaMejoradoPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {...}
+        seqRestante(s).find(o)
+      } else {
+        // Paraleliza las 4 ramas del alfabeto con common.parallel
+        val (r1, r2, r3, r4) = parallel(
+          buscar(s :+ alfabeto(0)),
+          buscar(s :+ alfabeto(1)),
+          buscar(s :+ alfabeto(2)),
+          buscar(s :+ alfabeto(3))
+        )
+        r1.orElse(r2).orElse(r3).orElse(r4)
+      }
+    }
+
+    buscar(Seq.empty).getOrElse(Seq.empty)
+
+  }
+
+  def reconstruirCadenaMejoradoPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {
+    def expandirYFiltrar(sc: Seq[Seq[Char]]): Seq[Seq[Char]] = {
+      if (sc.length == n) {
+        if (o(sc)) Some(sc) else None
+          for {
+            s <- sc
+            c <- alfabeto
+            cand = s :+ c
+            if o(cand)
+          } yield cand
+      } else  {
+        val (izq, der) = sc.splitAt(sc.length / 2)
+        val (resIzq, resDer) = parallel(expandirYFiltrar(izq), expandirYFiltrar(der))
+        resIzq ++ resDer
+      }    
+        // Caso base secuencial: genera las cadenas restantes sin crear más tareas
+        def paso(k: Int, sc: Seq[Seq[Char]]): Seq[Char] =
+    if (k > n) sc.headOption.getOrElse(Seq.empty)
+    else paso(k + 1, expandirYFiltrar(sc))
+
+  paso(1, Seq(Seq.empty))
+}
 
   // def reconstruirCadenaTurboPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {...}
 
