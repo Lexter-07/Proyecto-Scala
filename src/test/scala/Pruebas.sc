@@ -1,4 +1,5 @@
 import Oraculo.*
+import ReconstCadenas.*
 
 import scala.util.Random
 
