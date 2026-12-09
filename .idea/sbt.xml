@@ -7,11 +7,11 @@
         <option name="externalProjectPath" value="$PROJECT_DIR$" />
         <option name="modules">
           <set>
-            <option value="C:\Users\PC GAMER\Desktop\Proyecto-Scala" />
-            <option value="C:\Users\PC GAMER\Desktop\Proyecto-Scala\project" />
+            <option value="C:\Users\HP\IdeaProjects\Proyecto" />
+            <option value="C:\Users\HP\IdeaProjects\Proyecto\project" />
           </set>
         </option>
-        <option name="sbtVersion" value="2.1.0" />
+        <option name="sbtVersion" value="1.10.7" />
       </SbtProjectSettings>
     </option>
   </component>

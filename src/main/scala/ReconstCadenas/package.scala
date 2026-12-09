@@ -1,128 +1,84 @@
-import ArbolSufijos._
-import Oraculo._
+import ArbolSufijos.*
+import Oraculo.*
+import scala.annotation.tailrec
+
 
 package object ReconstCadenas {
 
-  /** Solución ingenua: genera todas las cadenas del alfabeto a la n (^n) 
-   * y devuelve la primera que el oráculo acepte.
-   * Solo es viable si 'n' es pequeño. */
+  /** Ingenuo: recorre perezosamente Σ^n y devuelve la primera cadena que el
+   * oráculo acepte. Hay 4^n candidatas, y solo sirve para 'n' pequeño */
   def reconstruirCadenaIngenuo(n: Int, o: Oraculo): Seq[Char] = {
-    require(n >= 0, "La longitud debe ser mayor o igual a cero")
-
     def candidatas(k: Int): Iterator[Seq[Char]] =
-      if (k == 0) Iterator.single(Vector.empty[Char])
-      else for {
-        prefijo <- candidatas(k - 1)
-        letra <- alfabeto.iterator
-      } yield prefijo :+ letra
+      if (k == 0) Iterator(Vector[Char]())
+      else for (prefijo <- candidatas(k - 1); letra <- alfabeto.iterator) yield prefijo :+ letra
 
-    candidatas(n).find(o).getOrElse {
-      throw new NoSuchElementException(s"El oráculo no aceptó ninguna cadena de longitud $n")
-    }
+    candidatas(n).find(o).get
   }
 
-  /** Extiende de a una letra las subcadenas aceptadas por el oráculo. */
+  /** Mejorado. Invariante: sc = SC_{k-1} = subcadenas de S de longitud k-1.
+   * SC_k se obtiene extendiendo cada elemento de SC_{k-1} con una letra y
+   * conservando las que el oráculo acepta (toda subcadena de longitud k
+   * extiende una de longitud k-1, así que no se pierde ninguna).
+   * En el último nivel basta la primera aceptada: SC_n = {S}. */
   def reconstruirCadenaMejorado(n: Int, o: Oraculo): Seq[Char] = {
-    require(n >= 0, "La longitud debe ser mayor o igual a cero")
-
-    @scala.annotation.tailrec
-    def buscar(longitud: Int, prefijos: Vector[Vector[Char]]): Option[Vector[Char]] = {
-      val candidatas = for {
-        prefijo <- prefijos.iterator
-        letra <- alfabeto.iterator
-      } yield prefijo :+ letra
-
-      if (longitud == n) candidatas.find(o)
-      else {
-        val aceptadas = candidatas.filter(o).toVector
-        if (aceptadas.isEmpty) None else buscar(longitud + 1, aceptadas)
-      }
+    @tailrec
+    def iterar(k: Int, sc: Vector[Vector[Char]]): Seq[Char] = {
+      val candidatas = for (s <- sc.iterator; letra <- alfabeto.iterator) yield s :+ letra
+      if (k == n) candidatas.find(o).get
+      else iterar(k + 1, candidatas.filter(o).toVector)
     }
-
-    val vacia = Vector.empty[Char]
-    val resultado = if (n == 0) Option.when(o(vacia))(vacia) else buscar(1, Vector(vacia))
-    resultado.getOrElse {
-      throw new NoSuchElementException(s"El oráculo no aceptó ninguna cadena de longitud $n")
-    }
+    iterar(1, Vector(Vector[Char]()))                   
   }
 
-  /** Combina pares de bloques aceptados y, para longitudes impares, añade una letra. */
+  /** Esqueleto común de las tres versiones Turbo (n potencia de 2).
+   * Invariante: sc = SC_k. Cada paso calcula SC_{2k} a partir de pares de
+   * SC_k (toda subcadena de longitud 2k es s1·s2 con s1, s2 en SC_k) y
+   * deja solo las que acepta el oráculo. Solo cambia cómo se generan los
+   * candidatos: `combinar(sc, k)`. En el último nivel basta la primera. */
+  private def doblar(n: Int, o: Oraculo)(
+    combinar: (Vector[Vector[Char]], Int) => Iterator[Vector[Char]]): Seq[Char] = {
+    @tailrec
+    def iterar(k: Int, sc: Vector[Vector[Char]]): Seq[Char] =
+      if (k == n) sc.head
+      else {
+        val candidatas = combinar(sc, k)
+        if (2 * k == n) candidatas.find(o).get
+        else iterar(2 * k, candidatas.filter(o).toVector)
+      }
+
+    iterar(1, alfabeto.map(c => Vector(c)).filter(o).toVector)   // SC_1
+  }
+
+  /** Turbo: todos los pares de SC_k. */
   def reconstruirCadenaTurbo(n: Int, o: Oraculo): Seq[Char] =
-    reconstruirPorBloques(n, o)((bloques, _) => paresDeBloques(bloques))
+    doblar(n, o)((sc, _) =>
+      for (s1 <- sc.iterator; s2 <- sc.iterator) yield s1 ++ s2)
 
-  /** Descarta un par si contiene un bloque de longitud conocida que el oráculo rechazó. */
+  /** Turbo mejorada: Filtrar descarta s1·s2 si alguna subcadena de longitud k
+   * (las ventanas interiores; la primera y la última ya están en SC_k)
+   * no está en SC_k. Así no se gastan consultas en candidatas imposibles. */
   def reconstruirCadenaTurboMejorada(n: Int, o: Oraculo): Seq[Char] =
-    reconstruirPorBloques(n, o) { (bloques, mitad) =>
-      val aceptados = bloques.toSet
-      paresDeBloques(bloques).filter { par =>
-        (1 until mitad).forall(inicio => aceptados.contains(par.slice(inicio, inicio + mitad)))
-      }
+    doblar(n, o) { (sc, k) =>
+      val conocidas = sc.toSet
+      for {
+        s1 <- sc.iterator
+        s2 <- sc.iterator
+        w = s1 ++ s2
+        if (1 until k).forall(i => conocidas(w.slice(i, i + k)))
+      } yield w
     }
 
-  /** Recorre el trie de mitades derechas y abandona una rama al encontrar un cruce imposible. */
+  /** Turbo acelerada: igual, pero SC_k se guarda en un árbol de sufijos
+   * (ArbolSufijos). Como los elementos de SC_k miden exactamente k,
+   * pertenece(sub, arbol) con |sub| = k equivale a sub ∈ SC_k. */
   def reconstruirCadenaTurboAcelerada(n: Int, o: Oraculo): Seq[Char] =
-    reconstruirPorBloques(n, o) { (bloques, mitad) =>
-      val trie = trieDeBloques(bloques, mitad)
-      val extensiones = bloques.groupMap(_.init)(_.last)
-
-      bloques.iterator.flatMap { izquierda =>
-        val completos = (1 to mitad).foldLeft(Vector((izquierda, trie))) { (parciales, _) =>
-          for {
-            (parcial, nodo) <- parciales
-            permitidas <- extensiones.get(parcial.takeRight(mitad - 1)).iterator
-            hijo <- nodo match {
-              case Nodo(_, _, hijos) => hijos
-              case Hoja(_, _) => Nil
-            }
-            letra = raiz(hijo)
-            if permitidas.contains(letra)
-          } yield (parcial :+ letra, hijo)
-        }
-        completos.iterator.map(_._1)
-      }
+    doblar(n, o) { (sc, k) =>
+      val arbol = arbolDeSufijos(sc)
+      for {
+        s1 <- sc.iterator
+        s2 <- sc.iterator
+        w = s1 ++ s2
+        if (1 until k).forall(i => pertenece(w.slice(i, i + k), arbol))
+      } yield w
     }
-
-  /** Todos los bloques tienen la misma longitud. Agrupa las ramas desde las hojas hasta la raíz. */
-  private def trieDeBloques(bloques: Vector[Vector[Char]], longitud: Int): Trie = {
-    val hojas = bloques.map(bloque => bloque.init -> (Hoja(bloque.last, true): Trie))
-    val ramas = (1 until longitud).foldLeft(hojas) { (nivel, _) =>
-      nivel.groupMap(_._1)(_._2).iterator.map { (prefijo, hijos) =>
-        prefijo.init -> Nodo(prefijo.last, false, hijos.sortBy(raiz).toList)
-      }.toVector
-    }
-    Nodo('_', false, ramas.map(_._2).sortBy(raiz).toList)
-  }
-
-  private def paresDeBloques(bloques: Vector[Vector[Char]]): Iterator[Vector[Char]] =
-    for {
-      izquierda <- bloques.iterator
-      derecha <- bloques.iterator
-    } yield izquierda ++ derecha
-
-  private def reconstruirPorBloques(n: Int, o: Oraculo)(
-      combinar: (Vector[Vector[Char]], Int) => Iterator[Vector[Char]]
-  ): Seq[Char] = {
-    require(n >= 0, "La longitud debe ser mayor o igual a cero")
-
-    def candidatas(longitud: Int): Iterator[Vector[Char]] = {
-      if (longitud == 0) Iterator.single(Vector.empty[Char])
-      else if (longitud == 1) alfabeto.iterator.map(letra => Vector(letra))
-      else {
-        val mitad = longitud / 2
-        val bloques = candidatas(mitad).filter(o).toVector
-        val candidatos = combinar(bloques, mitad)
-
-        if (longitud % 2 == 0) candidatos
-        else for {
-          par <- candidatos.filter(o)
-          letra <- alfabeto.iterator
-        } yield par :+ letra
-      }
-    }
-
-    candidatas(n).find(o).getOrElse {
-      throw new NoSuchElementException(s"El oráculo no aceptó ninguna cadena de longitud $n")
-    }
-  }
-
 }

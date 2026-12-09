@@ -1,176 +1,110 @@
+import common.*
+import ArbolSufijos.*
+import Oraculo.*
+import scala.annotation.tailrec
+import scala.collection.parallel.CollectionConverters.*
 
-import common._
-// import scala.collection.parallel.CollectionConverters._
-import ArbolSufijos._
-import Oraculo._
-
-
+// Mismos supuestos que ReconstCadenas: Ingenuo y Mejorado aceptan cualquier n >= 1;
+// las versiones Turbo asumen n potencia de 2. Sin validaciones ni excepciones.
+//
+// Mismo algoritmo que la versión secuencial; solo cambia QUIÉN ejecuta el trabajo:
+//  - Ingenuo y Mejorado: paralelismo de TAREAS (common.parallel).
+//  - Turbo, TurboMejorada, TurboAcelerada: paralelismo de DATOS (.par) sobre los candidatos.
+// Todas las operaciones son puras (colecciones inmutables, el oráculo solo se consulta),
+// y las colecciones paralelas conservan el orden, así que el resultado es idéntico
+// al de la versión secuencial para cualquier umbral.
 package object ReconstCadenasPar {
 
+  /** Ingenuo (tareas). Se fija un prefijo y se bifurca en las 4 letras del alfabeto.
+   * umbral = cuántas letras faltan por generar para dejar de crear tareas y
+   * buscar secuencialmente (4^umbral candidatas por hoja). */
   def reconstruirCadenaIngenuoPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {
-    
-    def buscar(s: Seq[Char]): Option[Seq[Char]] = {
-      if (s.length == n) {
-        if (o(s)) Some(s) else None
-      } else if (n - s.length <= umbral) {
-        // Caso base secuencial: genera las cadenas restantes sin crear más tareas
-        def seqRestante(prefijo: Seq[Char]): LazyList[Seq[Char]] =
-          if (prefijo.length == n) LazyList(prefijo)
-          else alfabeto.to(LazyList).flatMap(c => seqRestante(prefijo :+ c))
+    def completar(prefijo: Vector[Char], faltan: Int): Iterator[Vector[Char]] =
+      if (faltan == 0) Iterator(prefijo)
+      else alfabeto.iterator.flatMap(c => completar(prefijo :+ c, faltan - 1))
 
-        seqRestante(s).find(o)
-      } else {
-        // Paraleliza las 4 ramas del alfabeto con common.parallel
-        val (r1, r2, r3, r4) = parallel(
-          buscar(s :+ alfabeto(0)),
-          buscar(s :+ alfabeto(1)),
-          buscar(s :+ alfabeto(2)),
-          buscar(s :+ alfabeto(3))
-        )
-        r1.orElse(r2).orElse(r3).orElse(r4)
-      }
-    }
-
-    buscar(Seq.empty).getOrElse(Seq.empty)
-
-  }
-
-    def reconstruirCadenaMejoradoPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {
-      def expandirYFiltrar(sc: Seq[Seq[Char]]): Seq[Seq[Char]] = {
-        if (sc.length <= umbral) {
-          for {
-            s <- sc
-            c <- alfabeto
-            cand = s :+ c
-            if o(cand)
-          } yield cand
-        } else {
-          val (izq, der) = sc.splitAt(sc.length / 2)
-          val (resIzq, resDer) = parallel(expandirYFiltrar(izq), expandirYFiltrar(der))
-          resIzq ++ resDer
-        }
-      }
-
-      def paso(k: Int, sc: Seq[Seq[Char]]): Seq[Char] =
-        if (k > n) sc.headOption.getOrElse(Seq.empty)
-        else paso(k + 1, expandirYFiltrar(sc))
-
-      paso(1, Seq(Seq.empty))
-    }
-
-  def reconstruirCadenaTurboPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {
-  // Combina cada elemento de 'izq' con todos los de 'der' y filtra con 'o' en paralelo
-    def combinarYFiltrar(izq: Seq[Seq[Char]], der: Seq[Seq[Char]]): Seq[Seq[Char]] =
-      if (izq.length <= umbral) {
-        for {
-          s1 <- izq
-          s2 <- der
-          cand = s1 ++ s2
-          if o(cand)
-        } yield cand
-      } else {
-        val (a, b) = izq.splitAt(izq.length / 2)
-        val (resA, resB) = parallel(combinarYFiltrar(a, der), combinarYFiltrar(b, der))
-        resA ++ resB
-      }
-
-    def paso(k: Int, sc: Seq[Seq[Char]]): Seq[Char] =
-      if (k == n) sc.headOption.getOrElse(Seq.empty)
-      else if (2 * k <= n) {
-        paso(2 * k, combinarYFiltrar(sc, sc))
-      } else {
-        // Si n no es potencia de 2 (ej. n = 10..15 en Pruebas.sc),
-        // tomamos los sufijos de longitud (n - k) de sc para completar exactamente hasta n
-        val resto = sc.map(_.takeRight(n - k)).distinct
-        combinarYFiltrar(sc, resto).headOption.getOrElse(Seq.empty)
-      }
-
-    if (n == 0) Seq.empty
-    else {
-      val sc1 = alfabeto.map(Seq(_)).filter(o)
-      paso(1, sc1)
-    }
-  }
-
-
-  def reconstruirCadenaTurboMejoradaPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {
-    def combinarYFiltrar(izq: Seq[Seq[Char]], der: Seq[Seq[Char]], k: Int, scSet: Set[Seq[Char]]): Seq[Seq[Char]] = {
-      if (izq.length <= umbral) {
-        for {
-          s1 <- izq
-          s2 <- der
-          cand = s1 ++ s2
-          if cand.sliding(k).forall(scSet.contains)
-          if o(cand)
-        } yield cand
-      } else {
-        val (a, b) = izq.splitAt(izq.length / 2)
-        val (resA, resB) = parallel(
-          combinarYFiltrar(a, der, k, scSet),
-          combinarYFiltrar(b, der, k, scSet)
-        )
-        resA ++ resB
-      }
-    }
-
-    def paso(k: Int, sc: Seq[Seq[Char]]): Seq[Char] = {
-      if (k == n) sc.headOption.getOrElse(Seq.empty)
+    def buscar(prefijo: Vector[Char]): Option[Vector[Char]] = {
+      val faltan = n - prefijo.length
+      if (faltan <= umbral) completar(prefijo, faltan).find(o)
       else {
-        val scSet = sc.toSet
-        if (2 * k <= n) {
-          paso(2 * k, combinarYFiltrar(sc, sc, k, scSet))
-        } else {
-          val resto = sc.map(_.takeRight(n - k)).distinct
-          combinarYFiltrar(sc, resto, k, scSet).headOption.getOrElse(Seq.empty)
-        }
+        val (a, b, c, d) = parallel(
+          buscar(prefijo :+ alfabeto(0)), buscar(prefijo :+ alfabeto(1)),
+          buscar(prefijo :+ alfabeto(2)), buscar(prefijo :+ alfabeto(3)))
+        a.orElse(b).orElse(c).orElse(d)
       }
     }
 
-    if (n == 0) Seq.empty
-    else {
-      val sc1 = alfabeto.map(Seq(_)).filter(o)
-      paso(1, sc1)
-    }
+    buscar(Vector()).get
   }
 
-  def reconstruirCadenaTurboAceleradaPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {
-    def combinarYFiltrar(izq: Seq[Seq[Char]], der: Seq[Seq[Char]], k: Int, trie: Trie): Seq[Seq[Char]] = {
-      if (izq.length <= umbral) {
-        for {
-          s1 <- izq
-          s2 <- der
-          cand = s1 ++ s2
-          if cand.sliding(k).forall(sub => pertenece(sub, trie))
-          if o(cand)
-        } yield cand
-      } else {
-        val (a, b) = izq.splitAt(izq.length / 2)
-        val (resA, resB) = parallel(
-          combinarYFiltrar(a, der, k, trie),
-          combinarYFiltrar(b, der, k, trie)
-        )
-        resA ++ resB
-      }
-    }
+  /** Mejorado (tareas). Invariante: sc = SC_{k-1}. Para obtener SC_k se parte sc
+   * por la mitad en dos tareas hasta que quede de tamaño <= umbral, y ahí se
+   * extiende y filtra secuencialmente. El umbral se compara con |SC|.
+   * Nota: en el último nivel se calcula SC_n completo (la secuencial se detiene
+   * en la primera aceptada): como mucho unas pocas consultas de más. */
+  def reconstruirCadenaMejoradoPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] = {
+    val u = math.max(umbral, 1)    // con 0 una lista de 1 elemento no se dividiría nunca
 
-    def paso(k: Int, sc: Seq[Seq[Char]]): Seq[Char] = {
-      if (k == n) sc.headOption.getOrElse(Seq.empty)
+    def expandir(sc: Vector[Vector[Char]]): Vector[Vector[Char]] =
+      if (sc.length <= u)
+        for (s <- sc; letra <- alfabeto; w = s :+ letra if o(w)) yield w
       else {
-        val trie = arbolDeSufijos(sc)
-        if (2 * k <= n) {
-          paso(2 * k, combinarYFiltrar(sc, sc, k, trie))
-        } else {
-          val resto = sc.map(_.takeRight(n - k)).distinct
-          combinarYFiltrar(sc, resto, k, trie).headOption.getOrElse(Seq.empty)
-        }
+        val (izq, der) = sc.splitAt(sc.length / 2)
+        val (resIzq, resDer) = parallel(expandir(izq), expandir(der))
+        resIzq ++ resDer
       }
-    }
 
-    if (n == 0) Seq.empty
-    else {
-      val sc1 = alfabeto.map(Seq(_)).filter(o)
-      paso(1, sc1)
-    }
+    @tailrec
+    def iterar(k: Int, sc: Vector[Vector[Char]]): Seq[Char] =
+      if (k > n) sc.head
+      else iterar(k + 1, expandir(sc))
+
+    iterar(1, Vector(Vector[Char]()))                       // SC_0 = {λ}
   }
 
+  /** Esqueleto común de las tres Turbo paralelas (n potencia de 2).
+   * Invariante: sc = SC_k. Candidatas = todos los pares de SC_k. Cada candidata
+   * w se acepta si pasa `filtro` (barato, sin oráculo) y luego el oráculo.
+   * Si |SC| > umbral, las candidatas se procesan con colecciones paralelas
+   * (datos); si no, de forma secuencial. En el último nivel basta una aceptada. */
+  private def doblarPar(umbral: Int, n: Int, o: Oraculo)(
+    filtro: (Vector[Vector[Char]], Int) => Vector[Char] => Boolean): Seq[Char] = {
+    @tailrec
+    def iterar(k: Int, sc: Vector[Vector[Char]]): Seq[Char] =
+      if (k == n) sc.head
+      else {
+        val plausible = filtro(sc, k)                       // se construye una vez por nivel
+        def acepta(w: Vector[Char]): Boolean = plausible(w) && o(w)
+        val candidatas = for (s1 <- sc; s2 <- sc) yield s1 ++ s2
+        val enParalelo = sc.length > umbral
+
+        if (2 * k == n)
+          (if (enParalelo) candidatas.par.find(acepta) else candidatas.find(acepta)).get
+        else
+          iterar(2 * k,
+            if (enParalelo) candidatas.par.filter(acepta).seq.toVector
+            else candidatas.filter(acepta))
+      }
+
+    iterar(1, alfabeto.map(c => Vector(c)).filter(o).toVector)   // SC_1
+  }
+
+  /** Turbo: sin filtro previo. */
+  def reconstruirCadenaTurboPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] =
+    doblarPar(umbral, n, o)((_, _) => (_: Vector[Char]) => true)
+
+  /** Turbo mejorada: las ventanas interiores de longitud k deben estar en SC_k (Set). */
+  def reconstruirCadenaTurboMejoradaPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] =
+    doblarPar(umbral, n, o) { (sc, k) =>
+      val conocidas = sc.toSet
+      (w: Vector[Char]) => (1 until k).forall(i => conocidas(w.slice(i, i + k)))
+    }
+
+  /** Turbo acelerada: igual, con SC_k guardado en un árbol de sufijos. El árbol es
+   * inmutable, así que todas las tareas lo comparten sin problema. */
+  def reconstruirCadenaTurboAceleradaPar(umbral: Int)(n: Int, o: Oraculo): Seq[Char] =
+    doblarPar(umbral, n, o) { (sc, k) =>
+      val arbol = arbolDeSufijos(sc)
+      (w: Vector[Char]) => (1 until k).forall(i => pertenece(w.slice(i, i + k), arbol))
+    }
 }
