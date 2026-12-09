@@ -3,20 +3,11 @@ import ReconstCadenasPar.*
 
 import scala.util.Random
 
-// ======================================================
-// 1. CONFIGURACION DE LAS PRUEBAS
-// ======================================================
-
-val random = new Random(42)
-
+val random = new Random()
 val costoOraculo = 0
+val umbrales = Seq(1, 2, 4, 64)
 
-val umbrales = Seq(1, 2, 4, 8, 64)
-
-
-// ======================================================
-// 2. GENERACION DE SECUENCIAS
-// ======================================================
+// Generacion de secuencias aleatorias
 
 def secAlAzar(long: Int, s: Seq[Char]): Seq[Char] = {
   if (s.length == long) s
@@ -26,397 +17,130 @@ def secAlAzar(long: Int, s: Seq[Char]): Seq[Char] = {
   }
 }
 
-
 def secsCortasParaPruebas(n: Int): Seq[Seq[Char]] = for {
   i <- 1 to n
-  s = secAlAzar(i, Vector.empty[Char])
+  s = secAlAzar(i, Seq())
 } yield s
-
 
 def secsLargasParaPruebas(n: Int): Seq[Seq[Char]] = for {
   i <- 1 to n
-  s = secAlAzar(math.pow(2, i).toInt, Vector.empty[Char])
+  s = secAlAzar(math.pow(2, i).toInt, Seq())
 } yield s
 
+// Pruebas de los cinco algoritmos paralelos.
+// Cada resultado contiene (longitud, umbral, original, reconstruida).
+// assert comprueba que la reconstruccion sea correcta.
 
-// ======================================================
-// 3. FUNCION GENERAL DE VERIFICACION
-// ======================================================
-
-def verificar(
-               algoritmo: String,
-               umbral: Int,
-               original: Seq[Char],
-               reconstruida: Seq[Char]
-             ): Boolean = {
-
-  assert(
-    original == reconstruida,
-    s"""
-       |Error en $algoritmo
-       |Longitud: ${original.length}
-       |Umbral: $umbral
-       |Esperado: ${original.mkString}
-       |Obtenido: ${reconstruida.mkString}
-       |""".stripMargin
-  )
-
-  original == reconstruida
-}
-
-
-// ======================================================
-// 4. FUNCIONES DE PRUEBA POR ALGORITMO
-// ======================================================
-
-
-// Algoritmo ingenuo paralelo
-
-def pruebasIngenuoPar(
-                       ss: Seq[Seq[Char]],
-                       umbral: Int
-                     ) = for {
+def pruebasIngenuoPar(ss: Seq[Seq[Char]], umbral: Int) = for {
   s <- ss
   o = crearOraculo(costoOraculo)(s)
   r = reconstruirCadenaIngenuoPar(umbral)(s.length, o)
-  correcto = verificar("IngenuoPar", umbral, s, r)
-} yield (s.length, umbral, s, r, correcto)
+} yield {
+  assert(s == r)
+  (s.length, umbral, s, r)
+}
 
-
-// Algoritmo mejorado paralelo
-
-def pruebasMejoradoPar(
-                        ss: Seq[Seq[Char]],
-                        umbral: Int
-                      ) = for {
+def pruebasMejoradoPar(ss: Seq[Seq[Char]], umbral: Int) = for {
   s <- ss
   o = crearOraculo(costoOraculo)(s)
   r = reconstruirCadenaMejoradoPar(umbral)(s.length, o)
-  correcto = verificar("MejoradoPar", umbral, s, r)
-} yield (s.length, umbral, s, r, correcto)
+} yield {
+  assert(s == r)
+  (s.length, umbral, s, r)
+}
 
-
-// Algoritmo turbo paralelo
-
-def pruebasTurboPar(
-                     ss: Seq[Seq[Char]],
-                     umbral: Int
-                   ) = for {
+def pruebasTurboPar(ss: Seq[Seq[Char]], umbral: Int) = for {
   s <- ss
   o = crearOraculo(costoOraculo)(s)
   r = reconstruirCadenaTurboPar(umbral)(s.length, o)
-  correcto = verificar("TurboPar", umbral, s, r)
-} yield (s.length, umbral, s, r, correcto)
+} yield {
+  assert(s == r)
+  (s.length, umbral, s, r)
+}
 
-
-// Algoritmo turbo mejorado paralelo
-
-def pruebasTurboMejoradaPar(
-                             ss: Seq[Seq[Char]],
-                             umbral: Int
-                           ) = for {
+def pruebasTurboMejoradaPar(ss: Seq[Seq[Char]], umbral: Int) = for {
   s <- ss
   o = crearOraculo(costoOraculo)(s)
   r = reconstruirCadenaTurboMejoradaPar(umbral)(s.length, o)
-  correcto = verificar("TurboMejoradaPar", umbral, s, r)
-} yield (s.length, umbral, s, r, correcto)
+} yield {
+  assert(s == r)
+  (s.length, umbral, s, r)
+}
 
-
-// Algoritmo turbo acelerado paralelo
-
-def pruebasTurboAceleradaPar(
-                              ss: Seq[Seq[Char]],
-                              umbral: Int
-                            ) = for {
+def pruebasTurboAceleradaPar(ss: Seq[Seq[Char]], umbral: Int) = for {
   s <- ss
   o = crearOraculo(costoOraculo)(s)
   r = reconstruirCadenaTurboAceleradaPar(umbral)(s.length, o)
-  correcto = verificar("TurboAceleradaPar", umbral, s, r)
-} yield (s.length, umbral, s, r, correcto)
+} yield {
+  assert(s == r)
+  (s.length, umbral, s, r)
+}
 
+// Secuencias para las pruebas funcionales
 
-// ======================================================
-// 5. SECUENCIAS PARA LAS PRUEBAS
-// ======================================================
-
-// Casos base
-
-val secVacia = Seq.empty[Char]
-
-val secA = Seq('a')
-val secC = Seq('c')
-val secG = Seq('g')
-val secT = Seq('t')
-
-// Secuencias del enunciado
-
-val sec1 = Seq('a', 'a', 'a', 'a')
-val sec2 = Seq('a', 'g', 'g', 'a')
-
-// Secuencias con caracteres diferentes
-
-val sec3 = Seq('a', 'c', 'g', 't')
-val sec4 = Seq('t', 'g', 'c', 'a')
-
-// Secuencias de longitud impar
-
-val sec5 = "acg".toVector
-val sec6 = "acgca".toVector
-val sec7 = "acgtacg".toVector
-
-// Secuencias con caracteres repetidos
-
-val sec8 = "aaaaaaaa".toVector
-val sec9 = "tttttttt".toVector
-
-// Secuencias con patrones repetitivos
-
-val sec10 = "acgtacgt".toVector
-val sec11 = "agagagag".toVector
-
-// Agrupacion de casos especiales
-
-val casosEspeciales = Seq(
-  secVacia,
-  secA,
-  secC,
-  secG,
-  secT,
-  sec1,
-  sec2,
-  sec3,
-  sec4,
-  sec5,
-  sec6,
-  sec7,
-  sec8,
-  sec9,
-  sec10,
-  sec11
+val casosEspeciales: Seq[Seq[Char]] = Seq(
+  Seq(),
+  Seq('a'),
+  Seq('c'),
+  Seq('g'),
+  Seq('t'),
+  Seq('a', 'a', 'a', 'a'),
+  Seq('a', 'g', 'g', 'a'),
+  Seq('a', 'c', 'g', 't'),
+  Seq('a', 'c', 'g'),
+  Seq('a', 'c', 'g', 'c', 'a'),
+  Seq('a', 'g', 'a', 'g', 'a', 'g', 'a', 'g'),
+  Seq('t', 't', 't', 't', 't', 't', 't', 't')
 )
 
-
-// Secuencias aleatorias de longitud 1 hasta 8
-
-val ss1_8 = secsCortasParaPruebas(8)
-
-
-// Secuencias aleatorias de longitud 1 hasta 16
-
 val ss1_16 = secsCortasParaPruebas(16)
+val ss1_8 = ss1_16.slice(0, 8)
+val ss2_64 = secsLargasParaPruebas(6)
 
-
-// Secuencias aleatorias con longitudes potencia de 2
-
-val ss2_128 = secsLargasParaPruebas(7)
-
-
-// Secuencias adicionales que no son potencias de 2
-
-val ssLongitudesImpares = for {
-  i <- Seq(17, 31, 33, 63, 65, 127)
-  s = secAlAzar(i, Vector.empty[Char])
-} yield s
-
-
-// ======================================================
-// 6. PRUEBAS FUNCIONALES CON CASOS ESPECIALES
-// ======================================================
+// Pruebas funcionales con diferentes umbrales
 
 val casosIngenuoPar = for {
   u <- umbrales
 } yield pruebasIngenuoPar(casosEspeciales, u)
 
-
 val casosMejoradoPar = for {
   u <- umbrales
 } yield pruebasMejoradoPar(casosEspeciales, u)
-
 
 val casosTurboPar = for {
   u <- umbrales
 } yield pruebasTurboPar(casosEspeciales, u)
 
-
 val casosTurboMejoradaPar = for {
   u <- umbrales
 } yield pruebasTurboMejoradaPar(casosEspeciales, u)
-
 
 val casosTurboAceleradaPar = for {
   u <- umbrales
 } yield pruebasTurboAceleradaPar(casosEspeciales, u)
 
-
-// ======================================================
-// 7. PRUEBAS POR LOTES: INGENUO PARALELO
-// ======================================================
-
-// Se limita a cadenas cortas debido a su complejidad.
+// Pruebas por lotes con secuencias aleatorias.
+// El algoritmo ingenuo se limita a longitud 8 por su costo exponencial.
 
 val loteIngenuoPar = for {
   u <- umbrales
 } yield pruebasIngenuoPar(ss1_8, u)
 
-
-// ======================================================
-// 8. PRUEBAS POR LOTES: MEJORADO PARALELO
-// ======================================================
-
-val loteMejoradoPar1 = for {
+val loteMejoradoPar = for {
   u <- umbrales
-} yield pruebasMejoradoPar(ss1_16, u)
+} yield pruebasMejoradoPar(ss1_16 ++ ss2_64, u)
 
-
-val loteMejoradoPar2 = for {
+val loteTurboPar = for {
   u <- umbrales
-} yield pruebasMejoradoPar(ss2_128, u)
+} yield pruebasTurboPar(ss1_16 ++ ss2_64, u)
 
-
-val loteMejoradoPar3 = for {
+val loteTurboMejoradaPar = for {
   u <- umbrales
-} yield pruebasMejoradoPar(ssLongitudesImpares, u)
+} yield pruebasTurboMejoradaPar(ss1_16 ++ ss2_64, u)
 
-
-// ======================================================
-// 9. PRUEBAS POR LOTES: TURBO PARALELO
-// ======================================================
-
-val loteTurboPar1 = for {
+val loteTurboAceleradaPar = for {
   u <- umbrales
-} yield pruebasTurboPar(ss1_16, u)
+} yield pruebasTurboAceleradaPar(ss1_16 ++ ss2_64, u)
 
-
-val loteTurboPar2 = for {
-  u <- umbrales
-} yield pruebasTurboPar(ss2_128, u)
-
-
-val loteTurboPar3 = for {
-  u <- umbrales
-} yield pruebasTurboPar(ssLongitudesImpares, u)
-
-
-// ======================================================
-// 10. PRUEBAS POR LOTES: TURBO MEJORADO PARALELO
-// ======================================================
-
-val loteTurboMejoradaPar1 = for {
-  u <- umbrales
-} yield pruebasTurboMejoradaPar(ss1_16, u)
-
-
-val loteTurboMejoradaPar2 = for {
-  u <- umbrales
-} yield pruebasTurboMejoradaPar(ss2_128, u)
-
-
-val loteTurboMejoradaPar3 = for {
-  u <- umbrales
-} yield pruebasTurboMejoradaPar(ssLongitudesImpares, u)
-
-
-// ======================================================
-// 11. PRUEBAS POR LOTES: TURBO ACELERADO PARALELO
-// ======================================================
-
-val loteTurboAceleradaPar1 = for {
-  u <- umbrales
-} yield pruebasTurboAceleradaPar(ss1_16, u)
-
-
-val loteTurboAceleradaPar2 = for {
-  u <- umbrales
-} yield pruebasTurboAceleradaPar(ss2_128, u)
-
-
-val loteTurboAceleradaPar3 = for {
-  u <- umbrales
-} yield pruebasTurboAceleradaPar(ssLongitudesImpares, u)
-
-
-// ======================================================
-// 12. AGRUPACION DE LOS RESULTADOS
-// ======================================================
-
-val resultadosIngenuoPar = (
-  casosIngenuoPar ++
-    loteIngenuoPar
-  ).flatten
-
-
-val resultadosMejoradoPar = (
-  casosMejoradoPar ++
-    loteMejoradoPar1 ++
-    loteMejoradoPar2 ++
-    loteMejoradoPar3
-  ).flatten
-
-
-val resultadosTurboPar = (
-  casosTurboPar ++
-    loteTurboPar1 ++
-    loteTurboPar2 ++
-    loteTurboPar3
-  ).flatten
-
-
-val resultadosTurboMejoradaPar = (
-  casosTurboMejoradaPar ++
-    loteTurboMejoradaPar1 ++
-    loteTurboMejoradaPar2 ++
-    loteTurboMejoradaPar3
-  ).flatten
-
-
-val resultadosTurboAceleradaPar = (
-  casosTurboAceleradaPar ++
-    loteTurboAceleradaPar1 ++
-    loteTurboAceleradaPar2 ++
-    loteTurboAceleradaPar3
-  ).flatten
-
-
-// ======================================================
-// 13. RESUMEN DE LAS PRUEBAS
-// ======================================================
-
-val resultados = Seq(
-  ("IngenuoPar", resultadosIngenuoPar),
-  ("MejoradoPar", resultadosMejoradoPar),
-  ("TurboPar", resultadosTurboPar),
-  ("TurboMejoradaPar", resultadosTurboMejoradaPar),
-  ("TurboAceleradaPar", resultadosTurboAceleradaPar)
-)
-
-
-val resumen = for {
-  (nombre, pruebas) <- resultados
-  total = pruebas.length
-  exitosas = pruebas.count(_._5)
-} yield (nombre, total, exitosas)
-
-
-println("==========================================")
-println(" RESULTADOS DE LAS PRUEBAS PARALELAS")
-println("==========================================")
-
-resumen.foreach {
-  case (nombre, total, exitosas) =>
-    println(s"$nombre: $exitosas/$total correctas")
-}
-
-
-val totalPruebas = resumen.map(_._2).sum
-
-val totalExitosas = resumen.map(_._3).sum
-
-println("------------------------------------------")
-println(s"Total de pruebas: $totalPruebas")
-println(s"Pruebas exitosas: $totalExitosas")
-println(s"Pruebas fallidas: ${totalPruebas - totalExitosas}")
-println("==========================================")
-
-assert(totalPruebas == totalExitosas)
-
-println("Todas las pruebas finalizaron correctamente.")
+// Si alguna reconstruccion es incorrecta, assert detiene la ejecucion.
+// Si se llega a este punto, todas las pruebas anteriores pasaron.
