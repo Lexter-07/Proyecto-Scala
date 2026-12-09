@@ -61,3 +61,4 @@ errores                              // debe ser List() vacía
 
 
 arbolDeSufijos(Seq(Seq('a', 'c', 'a', 'c'), Seq('c', 'a', 'c', 't')))
+
