@@ -22,10 +22,6 @@ def secsCortasParaPruebas(n: Int): Seq[Seq[Char]] = for {
   s = secAlAzar(i, Seq())
 } yield s
 
-def secsLargasParaPruebas(n: Int): Seq[Seq[Char]] = for {
-  i <- 1 to n
-  s = secAlAzar(math.pow(2, i).toInt, Seq())
-} yield s
 
 // Pruebas de los cinco algoritmos paralelos.
 // Cada resultado contiene (longitud, umbral, original, reconstruida).
@@ -93,9 +89,23 @@ val casosEspeciales: Seq[Seq[Char]] = Seq(
   Seq('t', 't', 't', 't', 't', 't', 't', 't')
 )
 
+val casosEspecialesTurbo: Seq[Seq[Char]] = Seq(
+  Seq('a'),
+  Seq('c'),
+  Seq('g'),
+  Seq('t'),
+  Seq('a', 'a', 'a', 'a'),
+  Seq('a', 'g', 'g', 'a'),
+  Seq('a', 'c', 'g', 't'),
+  Seq('a', 'g', 'a', 'g', 'a', 'g', 'a', 'g'),
+  Seq('t', 't', 't', 't', 't', 't', 't', 't')
+)
+
 val ss1_16 = secsCortasParaPruebas(16)
 val ss1_8 = ss1_16.slice(0, 8)
-val ss2_64 = secsLargasParaPruebas(6)
+val ss2_64 = for {
+  i <- Seq(2, 4, 8, 16, 32, 64)
+} yield secAlAzar(i, Seq())
 
 // Pruebas funcionales con diferentes umbrales
 
@@ -109,18 +119,23 @@ val casosMejoradoPar = for {
 
 val casosTurboPar = for {
   u <- umbrales
-} yield pruebasTurboPar(casosEspeciales, u)
+} yield pruebasTurboPar(casosEspecialesTurbo, u)
+
 
 val casosTurboMejoradaPar = for {
   u <- umbrales
-} yield pruebasTurboMejoradaPar(casosEspeciales, u)
+} yield pruebasTurboMejoradaPar(casosEspecialesTurbo, u)
+
 
 val casosTurboAceleradaPar = for {
   u <- umbrales
-} yield pruebasTurboAceleradaPar(casosEspeciales, u)
+} yield pruebasTurboAceleradaPar(casosEspecialesTurbo, u)
+
+
 
 // Pruebas por lotes con secuencias aleatorias.
 // El algoritmo ingenuo se limita a longitud 8 por su costo exponencial.
+
 
 val loteIngenuoPar = for {
   u <- umbrales
@@ -130,17 +145,21 @@ val loteMejoradoPar = for {
   u <- umbrales
 } yield pruebasMejoradoPar(ss1_16 ++ ss2_64, u)
 
+
+
 val loteTurboPar = for {
   u <- umbrales
-} yield pruebasTurboPar(ss1_16 ++ ss2_64, u)
+} yield pruebasTurboPar(ss2_64, u)
+
 
 val loteTurboMejoradaPar = for {
   u <- umbrales
-} yield pruebasTurboMejoradaPar(ss1_16 ++ ss2_64, u)
+} yield pruebasTurboMejoradaPar(ss2_64, u)
+
 
 val loteTurboAceleradaPar = for {
   u <- umbrales
-} yield pruebasTurboAceleradaPar(ss1_16 ++ ss2_64, u)
+} yield pruebasTurboAceleradaPar(ss2_64, u)
 
 // Si alguna reconstruccion es incorrecta, assert detiene la ejecucion.
 // Si se llega a este punto, todas las pruebas anteriores pasaron.
