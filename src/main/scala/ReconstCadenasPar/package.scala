@@ -4,15 +4,13 @@ import Oraculo.*
 import scala.annotation.tailrec
 import scala.collection.parallel.CollectionConverters.*
 
-// Mismos supuestos que ReconstCadenas: Ingenuo y Mejorado aceptan cualquier n >= 1;
-// las versiones Turbo asumen n potencia de 2. Sin validaciones ni excepciones.
-//
-// Mismo algoritmo que la versión secuencial; solo cambia QUIÉN ejecuta el trabajo:
-//  - Ingenuo y Mejorado: paralelismo de TAREAS (common.parallel).
-//  - Turbo, TurboMejorada, TurboAcelerada: paralelismo de DATOS (.par) sobre los candidatos.
-// Todas las operaciones son puras (colecciones inmutables, el oráculo solo se consulta),
-// y las colecciones paralelas conservan el orden, así que el resultado es idéntico
-// al de la versión secuencial para cualquier umbral.
+/** Mismos supuestos que ReconstCadenas: Ingenuo y Mejorado aceptan cualquier n >= 1;
+ * las versiones Turbo asumen n potencia de 2. Sin validaciones ni excepciones.
+ * 
+ * Mismo algoritmo que la versión secuencial; solo cambia QUIÉN ejecuta el trabajo:
+ * - Ingenuo y Mejorado: paralelismo de TAREAS (common.parallel).
+ * - Turbo, TurboMejorada, TurboAcelerada: paralelismo de DATOS (.par) sobre los candidatos.
+*/
 package object ReconstCadenasPar {
 
   /** Ingenuo (tareas). Se fija un prefijo y se bifurca en las 4 letras del alfabeto.

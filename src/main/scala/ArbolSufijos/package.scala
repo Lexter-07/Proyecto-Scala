@@ -37,7 +37,7 @@ package object ArbolSufijos {
 
 
   /** Adiciona una secuencia de uno o más caracteres a un trie.
-   * Devuelve un trie nuevo, y el original no cambia. */
+   * Devuelve un trie nuevo, y el original no va a cambiar. */
   def adicionar(s: Seq[Char], t: Trie): Trie = {
 
     // Cadena de nodos para una secuencia NO vacía; el último queda marcado.
@@ -51,7 +51,7 @@ package object ArbolSufijos {
     }
 
 
-    // Precondición: s no vacía. Inserta s por debajo de t.
+    // Precondición: s no debe ser vacía. Inserta s por debajo de t.
     def insertar(s: Seq[Char], t: Trie): Trie = t match {
       case Hoja(c, m) =>            // una Hoja no tiene hijos: se vuelve Nodo
         Nodo(c, m, List(cadena(s)))
