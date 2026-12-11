@@ -2,7 +2,7 @@ PROYECTO: RECONSTRUCCIÓN DE CADENAS (SECUENCIAL Y PARALELA)
 Lenguaje: Scala 3.9.0
 
 INTEGRANTES: 
-- Julian Arley
+- Julian Arley Mosquera cuesta - 2229367- 2724
 - Miguel angel osorio amezquita - 2369249 - 2724
 - Juan Toro - 2342746 - 2724
 - Jorge Castro
