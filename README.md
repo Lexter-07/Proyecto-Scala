@@ -4,7 +4,7 @@ Lenguaje: Scala 3.9.0
 INTEGRANTES: 
 - Julian Arley
 - Miguel Amezquita
-- Juan Toro
+- Juan Toro - 2342746 - 2724
 - Jorge Castro
 
 
